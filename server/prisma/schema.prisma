@@ -1,0 +1,245 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  phone     String   @unique
+  password  String
+  state     String
+  district  String
+  role      String   @default("FARMER")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  farmerProfile    FarmerProfile?
+  buyerProfile     BuyerProfile?
+  products         Product[]
+  ordersAsBuyer    Order[]          @relation("BuyerOrders")
+  ordersAsFarmer   Order[]          @relation("FarmerOrders")
+  requirements     BuyerRequirement[]
+  notifications    Notification[]
+  shipments        Shipment[]       @relation("LogisticsShipments")
+}
+
+model FarmerProfile {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id])
+  farmName   String?
+  farmSize   Float?
+  mainCrops  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model BuyerProfile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id])
+  companyName         String?
+  buyerType           String?
+  preferredCommodities String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Product {
+  id           String   @id @default(uuid())
+  farmerId     String
+  farmer       User     @relation(fields: [farmerId], references: [id])
+  name         String
+  category     String
+  variety      String?
+  quantity     Float
+  unit         String
+  expectedPrice Float
+  harvestDate  DateTime
+  availableDate DateTime
+  qualityGrade String?
+  isOrganic    Boolean  @default(false)
+  state        String
+  district     String
+  description  String?
+  imageUrl     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orderItems   OrderItem[]
+}
+
+model MarketPrice {
+  id           String   @id @default(uuid())
+  commodity    String
+  state        String
+  market       String
+  minPrice     Float
+  maxPrice     Float
+  modalPrice   Float
+  date         DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model HistoricalPrice {
+  id           String   @id @default(uuid())
+  commodity    String
+  state        String
+  market       String
+  price        Float
+  date         DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model DemandData {
+  id           String   @id @default(uuid())
+  commodity    String
+  region       String
+  demandVolume Float
+  date         DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model BuyerRequirement {
+  id               String   @id @default(uuid())
+  buyerId          String
+  buyer            User     @relation(fields: [buyerId], references: [id])
+  commodity        String
+  quantity         Float
+  maxPrice         Float
+  quality          String?
+  requiredDate     DateTime
+  deliveryLocation String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model FarmerBuyerMatch {
+  id             String   @id @default(uuid())
+  farmerId       String
+  buyerId        String
+  productId      String
+  requirementId  String
+  matchScore     Float
+  matchReasons   String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Order {
+  id             String   @id @default(uuid())
+  buyerId        String
+  buyer          User     @relation("BuyerOrders", fields: [buyerId], references: [id])
+  farmerId       String
+  farmer         User     @relation("FarmerOrders", fields: [farmerId], references: [id])
+  totalAmount    Float
+  deliveryCharge Float
+  status         String   @default("PENDING")
+  orderDate      DateTime @default(now())
+  deliveryDate   DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items          OrderItem[]
+  shipment       Shipment?
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Float
+  unitPrice Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Shipment {
+  id               String   @id @default(uuid())
+  orderId          String   @unique
+  order            Order    @relation(fields: [orderId], references: [id])
+  logisticsId      String?
+  logistics        User?    @relation("LogisticsShipments", fields: [logisticsId], references: [id])
+  vehicleId        String?
+  vehicle          Vehicle? @relation(fields: [vehicleId], references: [id])
+  status           String   @default("PENDING")
+  origin           String
+  destination      String
+  estimatedCost    Float?
+  estimatedTime    Float?
+  distance         Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Vehicle {
+  id           String   @id @default(uuid())
+  type         String
+  capacity     Float
+  costPerKm    Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shipments    Shipment[]
+}
+
+model SupplyChain {
+  id           String   @id @default(uuid())
+  name         String
+  description  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  stages       SupplyChainStage[]
+}
+
+model SupplyChainStage {
+  id             String      @id @default(uuid())
+  supplyChainId  String
+  supplyChain    SupplyChain @relation(fields: [supplyChainId], references: [id])
+  stageOrder     Int
+  actorType      String
+  purchasePrice  Float
+  sellingPrice   Float
+  transportCost  Float
+  storageCost    Float
+  margin         Float
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model Forecast {
+  id           String   @id @default(uuid())
+  type         String   // PRICE or DEMAND
+  commodity    String
+  location     String
+  targetDate   DateTime
+  predictedVal Float
+  confidence   Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
